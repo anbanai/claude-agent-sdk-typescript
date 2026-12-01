@@ -1,5 +1,142 @@
 # Changelog
 
+## 0.3.333
+
+- **Breaking:** Changed the `mcpServersDelivery` default to `'initialize'`: apps that start their own Claude Code older than 2.1.326 with stdio, HTTP or SSE `mcpServers` must update it or set `'argv'`
+- Added `description` to `tool_progress` heartbeat messages of Bash, PowerShell, Agent and Monitor calls, so a host that connects mid-call can say what is running
+- Added optional `gitOperation.pr.changed` to Bash and PowerShell results: `false` when gh reported that it had nothing to do
+- Fixed `getSubagentMessages()` dropping tool calls and results when a subagent ran several tools in parallel
+- Fixed `getSessionMessages` hanging forever on transcripts over 2 GiB, and `getSubagentMessages` and `forkSession` on Bun
+- Fixed hosts not being told when some permission rules in their answer could not be saved to their settings file
+- Updated to parity with Claude Code v2.1.333
+
+## 0.3.332
+
+- Added `tool_result_meta[].rewritten_by_plugin`, set when a mod's `session.append` hook changed a tool result
+- Added the `PreSkillShellCommand` hook event with its input and output types
+- Fixed auto mode missing mid-turn user messages where feature flags aren't fetched, as on clouds or with telemetry off, from Opus 4.8 on. They count as the user's: mark other text `isSynthetic: true`
+- Changed `Query.setPermissionMode()` to resolve with `{ mode }`, the mode now in effect, or `undefined`; code that holds its promise as `Promise<void>` no longer compiles
+- Updated to parity with Claude Code v2.1.332
+
+## 0.3.331
+
+- Added `sideload_flags_disabled` to `startup_failure_reason`, for a start that managed `disableSideloadFlags` refuses over a flag or launch option
+- Added `processing_at` to `getCcrEvent()`, and fixed browser SDK `sse` queries dropping the server's queued notices
+- Fixed the browser SDK ignoring `Retry-After` when a session's event stream is refused
+- Fixed the Edit and Write tool results not reporting that `canUseTool` changed the text through `updatedInput`
+- Fixed `listSessions()` without a limit opening every transcript at once, which could leave sessions out when the open-file limit was reached
+- Changed `rewindFiles()` to refuse under a managed `fileCheckpointingEnabled: false`, and fixed it deleting files after a restore had failed
+- Changed `task_notification.output_file` to name a foreground subagent's output file, as it already does for background subagents
+- Updated to parity with Claude Code v2.1.331
+
+## 0.3.330
+
+- Added a `system/informational` warning, tagged `settings_not_in_effect`, when `settings` or a user, project or local settings file fails validation and is not in effect
+- Fixed Claude still waiting for a background agent that `stopTask()` stopped just as it finished
+- Fixed variables that a `SessionStart` hook writes to `CLAUDE_ENV_FILE` not reaching the Bash tool with the `continue` option
+- Fixed Google Cloud's Agent Platform sessions ignoring `fastMode` in `settings` when the model comes from `ANTHROPIC_MODEL` or a settings file; such sessions now bill at the fast mode price
+- Fixed the initialize response's `fast_mode_state` describing the default model instead of the model the session runs
+- Fixed a lost or swapped tool result from an SDK MCP server when a call overlapped a reconnect; while an earlier request is unanswered, a new one can carry an `id` of 1,048,576 or more
+- Changed the TypeScript SDK's `query()` to fail with an error when `settings` is a JSON string that doesn't parse
+- Updated to parity with Claude Code v2.1.330
+
+## 0.3.329
+
+- Added a `system/informational` warning, tagged `managed_hooks_not_loaded`, when hooks in managed settings fail to load
+- Added `permissions.workingDirectoriesExclude` to the `Settings` type: paths, read only from `--settings` and settings the host sends, that the working-directory read and write blocks treat as outside
+- Fixed sessions bound with `SpareProcess.claim()` ignoring `autoCompactWindow` from the folder's settings or the claim's `settings`
+- Fixed retained memory when an in-process MCP server does not answer its start-up handshake
+- Fixed memory growth in long sessions that use `--replay-user-messages`: the SDK no longer keeps echoes of its own tool results and permission answers
+- Fixed an MCP server that a plugin started at launch staying connected after the plugin was disabled or uninstalled and `reload_plugins` ran, in headless and SDK sessions
+- Fixed `rewind_conversation` removing history under a message sent right after a model change: the request is now refused with "commands queued", and callers can send it again
+- Improved memory use of idle SDK sessions: after 30 seconds idle, large tool result data that no model request reads is released, except while Remote Control is on
+- Changed the error when the macOS Keychain can't save a refreshed login: `error` is now `invalid_request`, not `authentication_failed`, and `api_error_status` is `null`, not 401
+- Updated to parity with Claude Code v2.1.329
+
+## 0.3.328
+
+- Added `onFailure` to `mcp_tool` hooks in the `Settings` type: with `"block"`, a hook whose call fails blocks the action it guards
+- Added `CLAUDE_CODE_DISABLE_DEFERRED_TOOL_RESUME`: set it in the `env` option to stop `resume` and `continue` from running a tool call that a hook deferred; settings can't set it
+- Added support for the policy plugin's `allowManagedModsOnly` option in host-supplied `managedSettings`; an admin's managed settings still win
+- Fixed the `agent` option: an inline definition in `agents` now wins over a user, project, plugin or built-in agent of the same name for model, prompt and hooks
+- Fixed the `agent` option: an agent from an agents directory now keeps its system prompt when `systemPrompt` is not set
+- Fixed the model saying background agents were still running after an SDK interrupt had stopped them
+- Changed subagents to wait for their own subagents by default when `CLAUDE_CODE_FORK_SUBAGENT=0` is set
+- Changed a shell command rewritten by a `PermissionRequest` hook: the rewrite's own permission check now decides the sandbox, so a sandbox-excluded rewrite runs outside it; `canUseTool` is unchanged
+- Changed `resolveSettings()` on Windows to re-read registry policy every 6 hours while none is set (was 30 minutes)
+- Updated to parity with Claude Code v2.1.328
+
+## 0.3.327
+
+- Breaking: Changed `query()`, `startup()` and `prewarm()` to refuse options that can't be sent to Claude Code, such as an agent with a circular or BigInt field. Fix the named option.
+- Breaking: Changed hook options to require arrays: a hook event's value and a matcher's `hooks`. A Set, generator, plain object, `true` or number is now refused.
+- Fixed `task_started` sending Claude Code's own text, such as a task notification, as `prompt` when a background subagent is woken; such an event now has no `prompt`
+- Fixed Claude reporting a background agent as still running when its permission request had waited on `canUseTool` for 30 seconds or more
+- Reverted 0.3.326's fix for a tool result from an SDK MCP server being lost, or delivered to another call, after a reconnect
+- Changed the JSON-RPC `id` of requests to an SDK MCP server back from a string to a number
+- Changed background retries for most MCP servers on other machines, reached by hostname over https, to go on for about a day after a drop, up from at most about 27 minutes
+- Deprecated `createSdkMcpServer()` servers in an agent's `mcpServers`: ignored with a warning, and other options apply. Move them to top-level `mcpServers`, which gives the main session their tools.
+- Updated to parity with Claude Code v2.1.327
+
+## 0.3.326
+
+- Added `mcpServersDelivery: 'initialize'`: sends `mcpServers` in the initialize request instead of on Claude Code's command line; needs the bundled Claude Code or newer
+- Added `getSessionInfo()` to the `/core` entry
+- Added `message_uuid` to `cancel_async_message` responses, naming the dropped message
+- Added a warning on stderr and as a `system/informational` message when a tool list has an entry that doesn't look like a complete rule
+- Added a `system/informational` warning, tagged `managed_mcp_arrived`, when an administrator's `managed-mcp.json` arrives during a session and your own MCP servers stop loading
+- Fixed a tool call in a running turn reconnecting to an MCP server just removed with `setMcpServers()`, or reporting that it needs authentication; the call is now refused
+- Fixed `resumeSessionAt` failing on an empty reply, and a resumed session losing recent turns after a crash when the previous turn ended with one
+- Fixed a tool result from an SDK MCP server being lost, or delivered to another call, when a long call overlapped a reconnect of the SDK MCP servers
+- Fixed a hook request that arrives while the SDK is still starting up being refused instead of answered
+- Improved how secrets are masked in the `description` passed to `canUseTool`; `input` itself is unchanged
+- Improved the first turn after `SpareProcess.claim()`: it no longer waits up to 500 ms for the stdio MCP servers the claim starts, where tool search loads their tools on demand
+- Changed the JSON-RPC `id` of requests to an SDK MCP server from a number to a string
+- Changed `rewindFiles()` on macOS, Linux and WSL to leave some files untouched when the sandbox is on, and report them as skipped
+- Changed the `register_repo_root` control request to refuse some folders it used to accept
+- Deprecated sending `mcpServers` on Claude Code's command line (today's default, `'argv'`): a future release defaults to `'initialize'`; apps running an older Claude Code must update it or set `'argv'`
+- Updated to parity with Claude Code v2.1.326
+
+## 0.3.325
+
+- Added `archiveSession()` and `unarchiveSession()`, and an `archived` field on the sessions that `listSessions()` and `getSessionInfo()` return
+- Added `refuseIfBusy` to `Query.reloadPlugins()` so a host can have a reload refused while the session is busy
+- Added `managed_lock` to `plugin_errors` entries on `system/init`, naming the managed `enabledPlugins` entry that dropped a plugin copy
+- Added a `system/informational` warning, tagged `hook_no_verdict`, when a `PreToolUse` hook can't run or answer, or times out, without refusing its tool call
+- Added `invalid_config_file` to the `config_file_invalid` startup failure result: the broken config file's path and its backup's path as fields
+- Fixed deny rules (`disallowedTools`, `permissions.deny`, `always_deny`) that name an in-process SDK MCP tool or its server, or match it with a glob, leaving it in Claude's tool list and `system/init`
+- Fixed `supportedEffortLevels` in model info listing effort levels above the organization's effort cap or the `maxEffortLevel` setting
+- Changed the `sandbox` option: sandboxed Bash commands are no longer auto-approved unless `autoAllowBashIfSandboxed: true` is set
+- Changed read-only git commands in a repository that isn't the working directory's, an additional directory's or a trusted one to go through the permission flow instead of being auto-approved
+- Changed `applyFlagSettings()` to reject when a value would make Claude Code discard its settings layer, applying nothing and keeping settings from earlier calls
+- Changed `suggestions` on `canUseTool` for Bash and Monitor: a list of rules alone is sent only when saving it would allow that command
+- Changed the `ProposeSkillsInput` type: a proposal can carry `edits`, and `skillMd` is optional
+- Updated to parity with Claude Code v2.1.325
+
+## 0.3.324
+
+- Updated to parity with Claude Code v2.1.324
+
+## 0.3.323
+
+- Added `machinePolicy.didNotLoad` (alpha) to `resolveSettings()`'s result, which tells a host when a machine policy source may be there and did not load
+- Added `matchDeniedModels()` (alpha), which tells a host which models a `deniedModels` list blocks, by Claude Code's own entry rules
+- Added the periodic `tool_progress` heartbeat while a turn waits on long-running hooks; `tool_name` is the hook event, `tool_use_id` begins `hook-`, `parent_tool_use_id` may name no tool call
+- Added `CLAUDE_CODE_DISABLE_AGENT_PROGRESS_SUMMARIES`: set to `1` to turn off subagent progress summaries even when `agentProgressSummaries` is `true` (available since 0.3.318)
+- Added `tool_use_result` to a subagent's WebSearch result message when the search did not run or found nothing
+- Fixed progress notifications from SDK MCP servers being dropped for tool calls that were still running when the set of SDK MCP servers changed
+- Fixed `resolveSettings()` keeping its first reading of a macOS MDM profile or Windows registry policy for the life of the process: it now re-reads after 30 minutes, and sooner after a read that failed
+- Fixed `forkSession()` with `upToMessageId`: forking at a compaction summary no longer brings back the messages kept after it, and forking at a compaction boundary keeps the conversation before it
+- Fixed `getSessionMessages` leaving out a queued prompt that directly follows a compaction summary
+- Fixed `canUseTool` suggestions including a Bash allow rule for commands that write to sensitive paths such as `.git` or `.claude`, where the rule did not stop the next request
+- Fixed most `initialize` options, such as agents and skills, being ignored when a `SessionStart` hook supplied the first message
+- Fixed an MCP server removed and re-added with `setMcpServers()` staying `needs-auth` with no tools when a tool call had tried to reach it in between
+- Fixed `init.plugin_errors` omitting a plugin that only project settings enable but that isn't installed; it now reports it as not installed, with the install command
+- Changed `init.plugin_errors` to also list load errors of plugins that managed settings enable; a check on it can trip before the background install ends (`CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1` waits)
+- Changed `supersedes` on assistant messages to also be sent after a response whose tool call could not be parsed
+- Changed what happens when a tool's permission check fails with an error after a `PreToolUse` hook allowed the call: it now goes to `canUseTool`, or is refused when there is no callback
+- Updated to parity with Claude Code v2.1.323
+
 ## 0.3.322
 
 - Updated to parity with Claude Code v2.1.322
